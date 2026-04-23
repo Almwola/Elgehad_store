@@ -1,0 +1,331 @@
+{% extends 'admin/base_admin.html' %}
+
+{% block title %}إدارة المنتجات{% endblock %}
+
+{% block content %}
+<style>
+    /* === تخصيص هيكل الصفحة (جدول + فورم) === */
+    .layout-split {
+        display: flex;
+        gap: 20px;
+        height: 100%;
+        align-items: stretch; /* لجعل العمودين بنفس الطول */
+    }
+
+    /* === القائمة اليسرى (الجدول) === */
+    .left-panel {
+        width: 65%;
+        background: var(--card-bg);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden; /* لمنع خروج الحدود */
+    }
+
+    .panel-header {
+        padding: 15px 20px;
+        border-bottom: 1px solid var(--border);
+        font-weight: 700;
+        font-size: 15px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        background: rgba(0,0,0,0.1);
+    }
+
+    /* تنسيق الجدول */
+    .data-table {
+        width: 100%;
+        border-collapse: collapse;
+    }
+    .data-table thead th {
+        text-align: right;
+        padding: 12px 20px;
+        font-size: 11px;
+        color: var(--text-muted);
+        border-bottom: 1px solid var(--border);
+        font-weight: 700;
+        text-transform: uppercase;
+    }
+    .data-table tbody tr {
+        border-bottom: 1px solid rgba(42, 48, 80, 0.5);
+        cursor: pointer;
+        transition: background 0.2s;
+    }
+    .data-table tbody tr:hover {
+        background: rgba(255, 255, 255, 0.02);
+    }
+    .data-table tbody tr.active {
+        background: rgba(59, 130, 246, 0.1); /* تظليل الصف المحدد */
+    }
+    .data-table td {
+        padding: 14px 20px;
+        font-size: 13px;
+        vertical-align: middle;
+    }
+
+    /* تاغات الحالة */
+    .status-badge {
+        padding: 4px 10px;
+        border-radius: 20px;
+        font-size: 10px;
+        font-weight: 700;
+    }
+    .status-active { background: rgba(34, 197, 94, 0.15); color: var(--success); }
+    .status-inactive { background: rgba(239, 68, 68, 0.15); color: var(--danger); }
+    
+    .price-value { color: var(--success); font-weight: 700; }
+    
+    /* زر الحذف داخل الجدول */
+    .action-delete {
+        color: var(--text-muted);
+        cursor: pointer;
+        padding: 5px;
+        border-radius: 4px;
+        transition: 0.2s;
+    }
+    .action-delete:hover { color: var(--danger); background: rgba(239,68,68,0.1); }
+
+    /* === اللوحة اليمنى (الفورم) === */
+    .right-panel {
+        width: 35%;
+        background: var(--card-bg);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 20px;
+        display: flex;
+        flex-direction: column;
+    }
+    
+    .form-title {
+        font-size: 16px;
+        font-weight: 700;
+        margin-bottom: 20px;
+        padding-bottom: 15px;
+        border-bottom: 1px solid var(--border);
+    }
+
+    .form-grid { display: grid; grid-template-columns: 1fr; gap: 15px; flex: 1; }
+    
+    .actions-bar {
+        margin-top: auto; /* دفع الأزرار للأسفل */
+        display: flex;
+        gap: 10px;
+        padding-top: 20px;
+        border-top: 1px solid var(--border);
+    }
+    .actions-bar .btn { flex: 1; justify-content: center; }
+</style>
+
+<div class="layout-split">
+    <!-- الجدول (يسار) -->
+    <div class="left-panel">
+        <div class="panel-header">
+            <span>المنتجات</span>
+            <button class="btn btn-primary" style="padding:5px 12px; font-size:11px" onclick="clearForm()">+ اضافة جديد</button>
+        </div>
+        <div style="flex:1; overflow-y:auto;">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>الاسم</th>
+                        <th>المقاس</th>
+                        <th>الحالة</th>
+                        <th>السعر</th>
+                        <th></th> <!-- أيقونات -->
+                    </tr>
+                </thead>
+                <tbody id="productTableBody">
+                    <!-- سيتم ملؤها بالجافاسكربت -->
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- الفورم (يمين) -->
+    <div class="right-panel">
+        <div class="form-title" id="formTitle">الشروط / إضافة</div>
+        
+        <input type="hidden" id="currentProductId">
+        
+        <div class="form-grid">
+            <div class="form-group">
+                <label>اسم المنتج</label>
+                <input type="text" id="prodName" class="form-control" placeholder="مثال: ماسورة PVC">
+            </div>
+
+            <div class="form-group">
+                <label>التصنيف</label>
+                <select id="prodCategory" class="form-control">
+                    {% for cat in categories %}
+                    <option value="{{ cat.id }}">{{ cat.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label>المقاس / المواصفات</label>
+                <input type="text" id="prodSpecs" class="form-control" placeholder="1 بوصة">
+            </div>
+
+            <div style="display:flex; gap:10px;">
+                <div class="form-group" style="flex:1">
+                    <label>الكمية</label>
+                    <input type="number" id="prodQty" class="form-control" placeholder="0">
+                </div>
+                <div class="form-group" style="flex:1">
+                    <label>الحد الأدنى</label>
+                    <input type="number" id="prodMin" class="form-control" placeholder="10">
+                </div>
+            </div>
+
+            <div style="display:flex; gap:10px;">
+                <div class="form-group" style="flex:1">
+                    <label>سعر التكلفة</label>
+                    <input type="number" id="prodCost" class="form-control" placeholder="0.00">
+                </div>
+                <div class="form-group" style="flex:1">
+                    <label>سعر البيع</label>
+                    <input type="number" id="prodPrice" class="form-control" placeholder="0.00">
+                </div>
+            </div>
+        </div>
+
+        <div class="actions-bar">
+            <button class="btn btn-danger" id="btnDelete" onclick="deleteProduct()" style="display:none;">حذف</button>
+            <button class="btn btn-secondary" onclick="clearForm()">مسح</button>
+            <button class="btn btn-primary" onclick="saveProduct()">حفظ</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    let allProducts = [];
+    document.addEventListener('DOMContentLoaded', loadProducts);
+
+    function loadProducts() {
+        fetch("{% url 'api_get_products' %}")
+        .then(response => response.json())
+        .then(res => {
+            allProducts = res.data;
+            renderTable(allProducts);
+        });
+    }
+
+    function renderTable(data) {
+        const tbody = document.getElementById('productTableBody');
+        tbody.innerHTML = '';
+        
+        data.forEach(item => {
+            // تحديد حالة المخزون
+            let statusText = 'متوفر';
+            let statusClass = 'status-active';
+            if (item.quantity <= item.min_limit) {
+                statusText = 'نفذ';
+                statusClass = 'status-inactive';
+            } else if (item.quantity <= item.min_limit + 5) {
+                statusText = 'قليل';
+                statusClass = 'status-inactive'; // أو لون آخر
+            }
+
+            const row = document.createElement('tr');
+            row.setAttribute('data-id', item.id);
+            row.onclick = () => editProduct(item.id, item.name, item.specs, item.cat_id, item.price, item.cost, item.quantity, item.min_limit);
+            
+            row.innerHTML = `
+                <td style="font-weight:600">${item.name}</td>
+                <td>${item.specs}</td>
+                <td><span class="status-badge ${statusClass}">${statusText}</span></td>
+                <td class="price-value">${item.price} ج</td>
+                <td>
+                    <span class="action-delete" onclick="event.stopPropagation(); confirmDelete(${item.id})">
+                        <i class="fas fa-trash-alt"></i>
+                    </span>
+                </td>
+            `;
+            tbody.appendChild(row);
+        });
+    }
+
+    function editProduct(id, name, specs, catId, price, cost, qty, min) {
+        document.getElementById('currentProductId').value = id;
+        document.getElementById('prodName').value = name;
+        document.getElementById('prodSpecs').value = specs;
+        document.getElementById('prodCategory').value = catId;
+        document.getElementById('prodPrice').value = price;
+        document.getElementById('prodCost').value = cost;
+        document.getElementById('prodQty').value = qty;
+        document.getElementById('prodMin').value = min;
+
+        document.getElementById('btnDelete').style.display = 'block';
+        document.getElementById('formTitle').textContent = "تعديل المنتج";
+        
+        // تحديد الصف النشط
+        document.querySelectorAll('.data-table tbody tr').forEach(r => r.classList.remove('active'));
+        document.querySelector(`tr[data-id="${id}"]`).classList.add('active');
+    }
+
+    function saveProduct() {
+        const id = document.getElementById('currentProductId').value;
+        const data = {
+            id: id || null,
+            name: document.getElementById('prodName').value,
+            specs: document.getElementById('prodSpecs').value,
+            category: document.getElementById('prodCategory').value,
+            price: document.getElementById('prodPrice').value,
+            cost: document.getElementById('prodCost').value,
+            quantity: document.getElementById('prodQty').value,
+            min_limit: document.getElementById('prodMin').value,
+        };
+
+        fetch("{% url 'api_save_product' %}", {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json', 'X-CSRFToken': getCookie('csrftoken')},
+            body: JSON.stringify(data)
+        })
+        .then(response => response.json())
+        .then(res => {
+            if(res.status === 'success') {
+                showToast(res.msg);
+                clearForm();
+                loadProducts();
+            } else {
+                alert('خطأ: ' + res.msg);
+            }
+        });
+    }
+
+    function confirmDelete(id) {
+        if(confirm('هل أنت متأكد من حذف هذا المنتج؟')) {
+            fetch(`/api/delete-product/${id}/`, {
+                method: 'POST',
+                headers: {'X-CSRFToken': getCookie('csrftoken')}
+            })
+            .then(response => response.json())
+            .then(res => {
+                if(res.status === 'success') {
+                    showToast('تم الحذف');
+                    clearForm();
+                    loadProducts();
+                }
+            });
+        }
+    }
+
+    function deleteProduct() {
+        const id = document.getElementById('currentProductId').value;
+        if(id) confirmDelete(id);
+    }
+
+    function clearForm() {
+        document.getElementById('currentProductId').value = '';
+        const inputs = document.querySelectorAll('.right-panel .form-control');
+        inputs.forEach(input => input.value = '');
+        
+        document.getElementById('btnDelete').style.display = 'none';
+        document.getElementById('formTitle').textContent = "الشروط / إضافة";
+        document.querySelectorAll('.data-table tbody tr').forEach(r => r.classList.remove('active'));
+    }
+</script>
+{% endblock %}

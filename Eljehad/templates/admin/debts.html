@@ -1,0 +1,166 @@
+{% extends 'admin/base_admin.html' %}
+
+{% block title %}إدارة الديون{% endblock %}
+
+{% block content %}
+<style>
+    .debt-grid { display: grid; gap: 15px; }
+    .debt-card {
+        background: var(--card-bg);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 15px 20px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        animation: fadeIn 0.5s ease;
+    }
+    .debt-info h3 { font-size: 15px; font-weight: 700; margin-bottom: 5px; }
+    .debt-info span { font-size: 12px; color: var(--muted); }
+    .debt-amount { font-size: 18px; font-weight: 900; color: var(--danger); }
+    
+    .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.7); display: flex; align-items: center; justify-content: center; z-index: 1000; opacity: 0; pointer-events: none; transition: 0.3s; }
+    .modal-overlay.open { opacity: 1; pointer-events: all; }
+    .modal-box { background: var(--card-bg); padding: 25px; border-radius: 12px; width: 400px; border: 1px solid var(--border); }
+    
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+</style>
+
+<div class="panel" style="padding:0; margin-bottom:20px;">
+    <div class="panel-head" style="background:var(--card-bg); display:flex; justify-content:space-between; align-items:center;">
+        <span>سجل الديون</span>
+        <button class="btn btn-success" onclick="openDebtModal()">
+            <i class="fas fa-plus"></i> إضافة دين جديد
+        </button>
+    </div>
+</div>
+
+<div class="debt-grid" id="debtList">
+    <!-- بيانات الجافاسكربت -->
+</div>
+
+<!-- نافذة الإضافة والتعديل -->
+<div class="modal-overlay" id="debtModal">
+    <div class="modal-box">
+        <h3 style="margin-bottom:20px;" id="modalTitle">إضافة دين جديد</h3>
+        <input type="hidden" id="debtId">
+        
+        <div class="form-group">
+            <label>اسم المدين</label>
+            <input type="text" id="debtorName" class="form-control" placeholder="اسم الشخص او الجهة">
+        </div>
+        
+        <div class="form-group">
+            <label>قيمة الدين</label>
+            <input type="number" id="debtAmount" class="form-control" placeholder="0.00" step="0.5">
+        </div>
+        
+        <div style="display:flex; gap:10px; margin-top:20px;">
+            <button class="btn btn-secondary" onclick="closeDebtModal()">إلغاء</button>
+            <button class="btn btn-primary" onclick="submitDebt()">حفظ</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    const isAdmin = {{ request.user.is_staff|yesno:"true,false" }}; // تحديد إذا كان أدمن
+    document.addEventListener('DOMContentLoaded', loadDebts);
+
+    function loadDebts() {
+        fetch('/api/get-debts/')
+        .then(res => res.json())
+        .then(res => {
+            const list = document.getElementById('debtList');
+            list.innerHTML = '';
+            if(res.data.length === 0) {
+                list.innerHTML = '<div style="text-align:center; color:var(--muted); padding:20px;">لا توجد ديون مسجلة</div>';
+                return;
+            }
+            
+            res.data.forEach(d => {
+                // تجهيز أزرار التعديل والحذف (تظهر للأدمن فقط)
+                let actionBtns = `
+                    <button class="btn btn-primary" onclick="editDebt(${d.id}, '${d.name}', ${d.amount})">
+                        <i class="fas fa-edit"></i>
+                    </button>
+                    <button class="btn btn-danger" onclick="deleteDebt(${d.id})">
+                        <i class="fas fa-trash"></i>
+                    </button>
+                `;
+                
+                list.innerHTML += `
+                <div class="debt-card">
+                    <div class="debt-info">
+                        <h3>${d.name}</h3>
+                        <span>تاريخ الإضافة: ${d.date_added}</span>
+                        <span style="margin-right:15px; font-size:10px;">آخر تعديل: ${d.date_modified}</span>
+                    </div>
+                    <div style="display:flex; align-items:center; gap:15px;">
+                        <div class="debt-amount">${d.amount} ج</div>
+                        ${isAdmin ? actionBtns : ''} 
+                    </div>
+                </div>
+                `;
+            });
+        });
+    }
+
+    function openDebtModal() {
+        document.getElementById('debtModal').classList.add('open');
+        document.getElementById('modalTitle').textContent = "إضافة دين جديد";
+        document.getElementById('debtId').value = '';
+        document.getElementById('debtorName').value = '';
+        document.getElementById('debtAmount').value = '';
+    }
+
+    function closeDebtModal() { document.getElementById('debtModal').classList.remove('open'); }
+
+    function editDebt(id, name, amount) {
+        // هذه الدالة تستدعيها أزرار الأدمن فقط
+        openDebtModal();
+        document.getElementById('modalTitle').textContent = "تعديل الدين";
+        document.getElementById('debtId').value = id;
+        document.getElementById('debtorName').value = name;
+        document.getElementById('debtAmount').value = amount;
+    }
+
+    function submitDebt() {
+        const id = document.getElementById('debtId').value;
+        const name = document.getElementById('debtorName').value;
+        const amount = document.getElementById('debtAmount').value;
+
+        if(!name || !amount) { alert('املأ الحقول'); return; }
+
+        fetch('/api/save-debt/', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json', 'X-CSRFToken': getCookie('csrftoken')},
+            body: JSON.stringify({ id, name, amount })
+        })
+        .then(res => res.json())
+        .then(res => {
+            if(res.status === 'success') {
+                showToast(res.msg);
+                closeDebtModal();
+                loadDebts();
+            } else {
+                showToast('خطأ: ' + res.msg);
+            }
+        });
+    }
+
+    function deleteDebt(id) {
+        // هذه الدالة تستدعيها أزرار الأدمن فقط
+        if(confirm('حذف هذا الدين؟')) {
+            fetch(`/api/delete-debt/${id}/`, {
+                method: 'POST',
+                headers: {'X-CSRFToken': getCookie('csrftoken')}
+            })
+            .then(res => res.json())
+            .then(res => {
+                showToast('تم الحذف');
+                loadDebts();
+            });
+        }
+    }
+</script>
+{% endblock %}

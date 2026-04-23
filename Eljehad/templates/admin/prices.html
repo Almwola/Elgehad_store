@@ -1,0 +1,315 @@
+{% extends 'admin/base_admin.html' %}
+
+{% block title %}إدارة الأسعار{% endblock %}
+
+{% block content %}
+<style>
+    /* === تنسيقات خاصة بالجدول === */
+    .price-panel {
+        background: var(--card-bg);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        overflow: hidden;
+    }
+    
+    .panel-header {
+        padding: 18px 24px;
+        border-bottom: 1px solid var(--border);
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        background: rgba(0,0,0,0.1);
+    }
+    .panel-title { font-size: 16px; font-weight: 700; }
+
+    /* الجدول */
+    .price-table { width: 100%; border-collapse: collapse; }
+    .price-table thead th {
+        text-align: right;
+        padding: 14px 20px;
+        font-size: 11px;
+        color: var(--text-muted);
+        border-bottom: 1px solid var(--border);
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+    }
+    .price-table tbody tr {
+        border-bottom: 1px solid rgba(42, 48, 80, 0.5);
+        transition: background 0.2s;
+    }
+    .price-table tbody tr:hover { background: rgba(255, 255, 255, 0.02); }
+    .price-table td {
+        padding: 16px 20px;
+        font-size: 13px;
+        vertical-align: middle;
+    }
+
+    /* تفاصيل الخلايا */
+    .prod-name { font-weight: 700; color: #fff; }
+    .prod-spec { font-size: 11px; color: var(--text-muted); margin-top: 3px; }
+    
+    .money-value { font-weight: 700; font-family: 'Cairo', sans-serif; }
+    .cost-val { color: var(--danger); }
+    .sell-val { color: var(--success); }
+    .profit-val { color: var(--accent); font-size: 15px; }
+
+    /* شريط النسبة (Progress Bar) */
+    .progress-wrap { display: flex; align-items: center; gap: 10px; }
+    .progress-bg {
+        flex: 1;
+        height: 6px;
+        background: rgba(255,255,255,0.1);
+        border-radius: 3px;
+        overflow: hidden;
+    }
+    .progress-fill {
+        height: 100%;
+        border-radius: 3px;
+        background: var(--success); /* افتراضي */
+    }
+    .progress-text { font-size: 12px; font-weight: 700; min-width: 40px; text-align: left; }
+
+    /* زر التعديل */
+    .edit-btn {
+        background: rgba(59, 130, 246, 0.15);
+        color: var(--accent);
+        padding: 6px 14px;
+        border-radius: 6px;
+        font-size: 12px;
+        font-weight: 700;
+        border: 1px solid transparent;
+        cursor: pointer;
+        transition: 0.2s;
+    }
+    .edit-btn:hover { border-color: var(--accent); background: rgba(59, 130, 246, 0.25); }
+
+    /* === نافذة التعديل (Modal) === */
+    .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.75); z-index: 1000; display: flex; align-items: center; justify-content: center; opacity: 0; pointer-events: none; transition: 0.3s; }
+    .modal-overlay.open { opacity: 1; pointer-events: all; }
+    .modal-box { background: var(--card-bg); border: 1px solid var(--border); border-radius: 12px; width: 100%; max-width: 450px; padding: 25px; transform: scale(0.9); transition: 0.3s; }
+    .modal-overlay.open .modal-box { transform: scale(1); }
+    
+    .price-input-group { display: flex; gap: 15px; margin-bottom: 15px; }
+    .price-input-group .form-group { flex: 1; }
+    
+    .calculation-box {
+        background: rgba(0,0,0,0.2);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 15px;
+        margin-top: 10px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+    }
+    .calc-box h4 { font-size: 12px; color: var(--text-muted); margin-bottom: 5px; }
+    .calc-box span { font-size: 18px; font-weight: 700; }
+</style>
+
+<div class="price-panel">
+    <div class="panel-header">
+        <div class="panel-title">💰 إدارة الأسعار وهامش الربح</div>
+        <div style="font-size: 12px; color: var(--text-muted);">
+            يتم حساب الربح تلقائياً بناءً على الفرق بين سعر الشراء والبيع
+        </div>
+    </div>
+    
+    <table class="price-table">
+        <thead>
+            <tr>
+                <th style="width: 25%">اسم المنتج</th>
+                <th>سعر الشراء (التكلفة)</th>
+                <th>سعر البيع</th>
+                <th style="width: 20%">نسبة الربح</th>
+                <th>الربح للقطعة</th>
+                <th style="width: 100px"></th>
+            </tr>
+        </thead>
+        <tbody id="priceTableBody">
+            <!-- بيانات الجافاسكربت -->
+        </tbody>
+    </table>
+</div>
+
+<!-- نافذة تعديل السعر -->
+<div class="modal-overlay" id="priceModal">
+    <div class="modal-box">
+        <div style="display:flex; justify-content:space-between; margin-bottom:20px;">
+            <h3 style="font-size:16px; font-weight:700;">تعديل الأسعار</h3>
+            <button onclick="closePriceModal()" style="background:none; border:none; color:var(--text-muted); cursor:pointer; font-size:18px;">✕</button>
+        </div>
+        
+        <input type="hidden" id="editProdId">
+        <div style="margin-bottom:15px; font-size:14px; font-weight:600; color:var(--text-muted);" id="editProdName"></div>
+
+        <div class="price-input-group">
+            <div class="form-group">
+                <label>سعر الشراء (جنيه)</label>
+                <input type="number" id="editCost" class="form-control" placeholder="0.00" oninput="calcPreview()">
+            </div>
+            <div class="form-group">
+                <label>سعر البيع (جنيه)</label>
+                <input type="number" id="editPrice" class="form-control" placeholder="0.00" oninput="calcPreview()">
+            </div>
+        </div>
+
+        <!-- معاينة الربح -->
+        <div class="calculation-box">
+            <div class="calc-box">
+                <h4>الربح للقطعة</h4>
+                <span id="previewProfitVal" style="color: var(--success)">0.00 ج</span>
+            </div>
+            <div class="calc-box" style="text-align: left;">
+                <h4>نسبة الربح</h4>
+                <span id="previewMarginPer" style="color: var(--accent)">0%</span>
+            </div>
+        </div>
+
+        <div style="display:flex; gap:10px; margin-top:25px;">
+            <button class="btn btn-secondary" onclick="closePriceModal()" style="flex:1">إلغاء</button>
+            <button class="btn btn-primary" onclick="updatePrice()" style="flex:1">حفظ التعديلات</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    document.addEventListener('DOMContentLoaded', loadPrices);
+
+    function loadPrices() {
+        fetch("{% url 'api_get_products' %}")
+        .then(res => res.json())
+        .then(res => renderTable(res.data));
+    }
+
+    function renderTable(data) {
+        const tbody = document.getElementById('priceTableBody');
+        tbody.innerHTML = '';
+        
+        data.forEach(item => {
+            // حسابات الربح
+            const profitUnit = item.price - item.cost;
+            let profitPer = 0;
+            if (item.cost > 0) profitPer = ((item.price - item.cost) / item.cost) * 100;
+            
+            // تحديد لون الشريط
+            let barColor = 'var(--success)';
+            if (profitPer < 0) barColor = 'var(--danger)';
+            else if (profitPer < 15) barColor = 'var(--amber)';
+
+            tbody.innerHTML += `
+                <tr>
+                    <td>
+                        <div class="prod-name">${item.name}</div>
+                        <div class="prod-spec">${item.specs}</div>
+                    </td>
+                    <td class="money-value cost-val">${item.cost} ج</td>
+                    <td class="money-value sell-val">${item.price} ج</td>
+                    <td>
+                        <div class="progress-wrap">
+                            <div class="progress-bg">
+                                <div class="progress-fill" style="width: ${Math.min(profitPer, 100)}%; background: ${barColor}"></div>
+                            </div>
+                            <div class="progress-text" style="color: ${barColor}">${Math.round(profitPer)}%</div>
+                        </div>
+                    </td>
+                    <td class="profit-val">${profitUnit.toFixed(2)} ج</td>
+                    <td>
+                        <button class="edit-btn" onclick="openPriceModal(${item.id}, '${item.name}', ${item.cost}, ${item.price})">
+                            تعديل
+                        </button>
+                    </td>
+                </tr>
+            `;
+        });
+    }
+
+    function openPriceModal(id, name, cost, price) {
+        document.getElementById('editProdId').value = id;
+        document.getElementById('editProdName').textContent = name;
+        document.getElementById('editCost').value = cost;
+        document.getElementById('editPrice').value = price;
+        
+        calcPreview(); // حساب أولي
+        document.getElementById('priceModal').classList.add('open');
+    }
+
+    function closePriceModal() {
+        document.getElementById('priceModal').classList.remove('open');
+    }
+
+    function calcPreview() {
+        const cost = parseFloat(document.getElementById('editCost').value) || 0;
+        const price = parseFloat(document.getElementById('editPrice').value) || 0;
+        
+        const profit = price - cost;
+        let per = 0;
+        if (cost > 0) per = (profit / cost) * 100;
+
+        document.getElementById('previewProfitVal').textContent = profit.toFixed(2) + ' ج';
+        document.getElementById('previewMarginPer').textContent = Math.round(per) + '%';
+        
+        // تغيير الألوان
+        const color = profit >= 0 ? 'var(--success)' : 'var(--danger)';
+        document.getElementById('previewProfitVal').style.color = color;
+        document.getElementById('previewMarginPer').style.color = color;
+    }
+
+    function updatePrice() {
+        const id = document.getElementById('editProdId').value;
+        // نحتاج لإرسال باقي البيانات (name, specs, qty) حتى لا يتم مسحها
+        // لذلك سنستدعي المنتج أولاً أو نعتمد على أن الـ API لا يمسح الحقول الناقصة
+        // لكن دالة save_product_api الحالية تقوم بالتحديث الكامل.
+        // الحل: سنقوم بجلب البيانات الحالية أولاً أو تعديل الـ API.
+        
+        // الحل البسيط هنا: سنفترض أننا نرسل البيانات الحالية.
+        // ولكن لسهولة الكود، سنقوم بتمرير بيانات وهمية للحقول الأخرى
+        // والأفضل تعديل الـ Backend ليقبل تحديث جزئي (Partial Update)
+        
+        // سأقوم بإرسال الحقول الأساسية فقط وسأعدل لك في الـ API ليقبل null كقيمة عدم تغيير
+        // ولكن لتسهيل الأمر الآن، سأقوم بإرسال نفس البيانات القديمة من الجدول
+        
+        // **ملاحظة**: الـ API الحالي يتطلب كل الحقول.
+        // لتجنب المشاكل، سأجعل الكود هنا يرسل فقط التكلفة والسعر والـ ID
+        // وأنت عدل دالة save_product_api لتقبل هذا.
+
+        const data = {
+            id: id,
+            cost: document.getElementById('editCost').value,
+            price: document.getElementById('editPrice').value,
+            // سنرسل بيانات وهمية أو فارغة لنعلم الـ API نحن في وضع "تحديث سعر فقط"
+            // ولكن لكي لا يعطي خطأ، سنرسل حقول فارغة وسأعدل الـ view
+        };
+
+        // لكي يعمل الكود بشكل صحيح الآن:
+        // سأقوم بجلب البيانات الحالية من الذاكرة (allProducts) إذا كانت موجودة
+        // أو الأفضل تعديل الـ View للتحديث الجزئي.
+        
+        // سأفترض أنك ستعدل الـ View كما سأرسل لك بعد هذا الكود.
+        // حالياً سنرسل update_type: 'price'
+        
+        const payload = {
+            id: id,
+            buy_cost: data.cost, // تغيير الاسم ليتطابق مع الـ Model
+            sell_cost: data.price,
+            update_type: 'partial' // مؤشر للـ backend
+        };
+
+        fetch("{% url 'api_save_product' %}", {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json', 'X-CSRFToken': getCookie('csrftoken')},
+            body: JSON.stringify(payload)
+        })
+        .then(res => res.json())
+        .then(res => {
+            if(res.status === 'success') {
+                showToast('تم تحديث السعر');
+                closePriceModal();
+                loadPrices();
+            } else {
+                alert('حدث خطأ: ' + res.msg);
+            }
+        });
+    }
+</script>
+{% endblock %}

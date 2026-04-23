@@ -1,0 +1,329 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}زراعة برو{% endblock %}</title>
+    
+    <!-- الخطوط والأيقونات -->
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        :root {
+            --bg-body: #0f1117;
+            --bg-sidebar: #181c27;
+            --bg-topnav: #181c27;
+            --bg-card: #1e2336;
+            --border: #2a3050;
+            --accent: #3b82f6;
+            --success: #22c55e;
+            --danger: #ef4444;
+            --amber: #f59e0b;
+            --text: #e8ecf4;
+            --muted: #6b7a9e;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Cairo', sans-serif;
+            background: var(--bg-body);
+            color: var(--text);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* === 1. الشريط العلوي (Top Bar) === */
+        .top-nav {
+            height: 60px;
+            background: var(--bg-topnav);
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 20px;
+            position: sticky;
+            top: 0;
+            z-index: 1000;
+        }
+
+        .nav-right { display: flex; align-items: center; gap: 20px; }
+        .logo { font-size: 20px; font-weight: 900; color: var(--success); display: flex; align-items: center; gap: 10px; }
+        
+        /* تنسيق صورة اللوجو */
+        .logo img { height: 35px; width: auto; border-radius: 6px; object-fit: cover; }
+
+        .nav-menu { display: flex; gap: 10px; }
+        .nav-link {
+            color: var(--muted);
+            text-decoration: none;
+            padding: 8px 16px;
+            border-radius: 6px;
+            font-size: 14px;
+            font-weight: 600;
+            transition: 0.2s;
+        }
+        .nav-link:hover { color: var(--text); background: rgba(255,255,255,0.05); }
+        .nav-link.active { color: var(--accent); background: rgba(59, 130, 246, 0.1); }
+
+        .nav-left { display: flex; align-items: center; gap: 15px; }
+        .admin-btn {
+            background: rgba(245, 158, 11, 0.1);
+            border: 1px solid rgba(245, 158, 11, 0.3);
+            color: var(--amber);
+            padding: 6px 14px;
+            border-radius: 6px;
+            font-weight: 700;
+            cursor: pointer;
+            text-decoration: none;
+            font-size: 13px;
+        }
+        .admin-btn:hover { background: rgba(245, 158, 11, 0.2); }
+
+        /* === 2. الهيكل الرئيسي (Main Layout) === */
+        .app-layout {
+            display: flex;
+            flex: 1;
+            height: calc(100vh - 60px);
+        }
+
+        /* === 3. الشريط الجانبي (Sidebar - يمين) === */
+        .sidebar {
+            width: 240px;
+            background: var(--bg-sidebar);
+            border-left: 1px solid var(--border);
+            padding: 15px;
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+            flex-shrink: 0;
+        }
+
+        .side-card {
+            background: rgba(255,255,255,0.03);
+            border-radius: 8px;
+            padding: 15px;
+            margin-bottom: 15px;
+        }
+        .side-card h4 { font-size: 12px; color: var(--muted); margin-bottom: 10px; }
+
+        .menu-item {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 12px;
+            border-radius: 8px;
+            color: var(--text);
+            text-decoration: none;
+            font-size: 14px;
+            font-weight: 600;
+            transition: 0.2s;
+        }
+        .menu-item i { color: var(--muted); width: 20px; text-align: center; }
+        .menu-item:hover { background: rgba(255,255,255,0.05); }
+        .menu-item.active {
+            background: rgba(59, 130, 246, 0.15);
+            color: var(--accent);
+        }
+        .menu-item.active i { color: var(--accent); }
+
+        /* === ذيل الشريط الجانبي (المستخدم والخروج) === */
+        .sidebar-footer {
+            margin-top: auto; /* يدفعه للأسفل */
+            padding: 15px;
+            border-top: 1px solid var(--border);
+            background: rgba(0,0,0,0.2);
+            border-radius: 8px;
+        }
+        .user-card {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        .user-avatar {
+            width: 40px; height: 40px;
+            background: var(--accent);
+            border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+            font-weight: 700;
+            flex-shrink: 0;
+        }
+        .user-info h4 { font-size: 14px; margin-bottom: 2px; }
+        .user-info span { font-size: 11px; color: var(--muted); }
+        
+        /* زر الخروج */
+        .logout-btn {
+            margin-right: auto;
+            background: rgba(239, 68, 68, 0.1);
+            border: 1px solid rgba(239, 68, 68, 0.3);
+            color: var(--danger);
+            padding: 6px 10px;
+            border-radius: 6px;
+            font-size: 11px;
+            cursor: pointer;
+            text-decoration: none;
+            transition: 0.2s;
+            font-family: 'Cairo';
+        }
+        .logout-btn:hover { background: var(--danger); color: #fff; }
+
+
+        /* === 4. منطقة المحتوى (Content Area) === */
+        .main-content {
+            flex: 1;
+            padding: 20px;
+            overflow-y: auto;
+            background: var(--bg-body);
+        }
+
+        /* مكونات عامة */
+        .card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+        .btn {
+            padding: 8px 16px;
+            border-radius: 6px;
+            border: none;
+            font-family: 'Cairo';
+            font-weight: 600;
+            font-size: 13px;
+            cursor: pointer;
+            transition: 0.2s;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .btn-primary { background: var(--accent); color: #fff; }
+        .btn-success { background: var(--success); color: #fff; }
+        .btn-danger { background: rgba(239, 68, 68, 0.15); color: var(--danger); border: 1px solid rgba(239, 68, 68, 0.3); }
+        
+        .form-group { margin-bottom: 15px; }
+        .form-group label { display: block; margin-bottom: 6px; font-size: 12px; color: var(--muted); font-weight: 600; }
+        .form-control {
+            width: 100%;
+            background: var(--bg-body);
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            padding: 10px 12px;
+            color: var(--text);
+            font-family: 'Cairo';
+            font-size: 13px;
+            outline: none;
+        }
+        .form-control:focus { border-color: var(--accent); }
+
+        /* Toast */
+        .toast {
+            position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+            background: var(--success); color: #fff; padding: 10px 25px;
+            border-radius: 8px; opacity: 0; transition: 0.3s; z-index: 2000;
+        }
+        .toast.show { opacity: 1; transform: translateX(-50%) translateY(-10px); }
+    </style>
+</head>
+<body>
+
+    <!-- === الشريط العلوي === -->
+    <nav class="top-nav">
+        <div class="nav-right">
+            <div class="logo">
+                <img src="{% static 'images/logo.jpeg' %}" alt="Logo">
+                زراعة برو
+            </div>
+            
+            <div class="nav-menu">
+                <a href="{% url 'dashboard' %}" class="nav-link {% if request.resolver_match.url_name == 'dashboard' %}active{% endif %}">الرئيسية</a>
+                <a href="{% url 'pos_page' %}" class="nav-link {% if request.resolver_match.url_name == 'pos_page' %}active{% endif %}">الكاشير</a>
+                
+            </div>
+        </div>
+
+        <div class="nav-left">
+            <a href="{% url 'admin_products' %}" class="admin-btn">
+                <i class="fas fa-shield-alt"></i> لوحة الأدمن
+            </a>
+        </div>
+    </nav>
+
+    <!-- === الهيكل الرئيسي === -->
+    <div class="app-layout">
+        
+        <!-- === الشريط الجانبي (يمين) === -->
+        <aside class="sidebar">
+            <div class="side-card">
+                <h4>القائمة الرئيسية</h4>
+                <a href="{% url 'dashboard' %}" class="menu-item {% if request.resolver_match.url_name == 'dashboard' %}active{% endif %}">
+                    <i class="fas fa-chart-pie"></i> لوحة التحكم
+                </a>
+                <a href="{% url 'pos_page' %}" class="menu-item {% if request.resolver_match.url_name == 'pos_page' %}active{% endif %}">
+                    <i class="fas fa-cash-register"></i> الكاشير
+                </a>
+                <a href="{% url 'admin_deficiencies' %}" class="menu-item {% if request.resolver_match.url_name == 'admin_deficiencies' %}active{% endif %}">
+                    <i class="fas fa-clipboard-list"></i> قائمة الشراء
+                </a>
+                <a href="{% url 'debts' %}" class="nav-item {% if request.resolver_match.url_name == 'debts' %}active{% endif %}">
+                    <i class="fas fa-hand-holding-usd"></i>
+                    <span>إدارة الديون</span>
+                </a>
+            </div>
+
+            <!-- === ذيل الشريط (المستخدم وزر الخروج) === -->
+            <div class="sidebar-footer">
+                <div class="user-card">
+                    <div class="user-avatar">{{ request.user.username|slice:":1"|upper }}</div>
+                    <div class="user-info">
+                        <h4>{{ request.user.username }}</h4>
+                        <span>{% if request.user.is_staff %}مدير{% else %}كاشير{% endif %}</span>
+                    </div>
+                    <a href="{% url 'logout' %}" class="logout-btn">
+                        <i class="fas fa-sign-out-alt"></i>
+                    </a>
+                </div>
+            </div>
+        </aside>
+
+        <!-- === منطقة المحتوى === -->
+        <main class="main-content">
+            {% block content %}{% endblock %}
+        </main>
+
+    </div>
+
+    <script>
+        function getCookie(name) {
+            let cookieValue = null;
+            if (document.cookie && document.cookie !== '') {
+                const cookies = document.cookie.split(';');
+                for (let i = 0; i < cookies.length; i++) {
+                    const cookie = cookies[i].trim();
+                    if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                        cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                        break;
+                    }
+                }
+            }
+            return cookieValue;
+        }
+        
+        function showToast(msg) {
+            let t = document.getElementById('toast');
+            if(!t) {
+                t = document.createElement('div');
+                t.id = 'toast';
+                t.className = 'toast';
+                document.body.appendChild(t);
+            }
+            t.textContent = msg;
+            t.classList.add('show');
+            setTimeout(() => t.classList.remove('show'), 3000);
+        }
+    </script>
+    <div id="toast" class="toast"></div>
+</body>
+</html>

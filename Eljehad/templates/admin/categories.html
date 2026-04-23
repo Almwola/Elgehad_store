@@ -1,0 +1,312 @@
+{% extends 'admin/base_admin.html' %}
+
+{% block title %}إدارة التصنيفات{% endblock %}
+
+{% block content %}
+<style>
+    /* === تنسيقات الهيدر === */
+    .page-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 30px;
+        padding-bottom: 15px;
+        border-bottom: 1px solid var(--border);
+    }
+    .page-title { font-size: 20px; font-weight: 700; }
+    
+    /* زر الإضافة */
+    .btn-add-new {
+        background: var(--accent);
+        color: #fff;
+        padding: 10px 20px;
+        border-radius: 8px;
+        border: none;
+        font-family: 'Cairo';
+        font-weight: 700;
+        font-size: 13px;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        transition: 0.2s;
+    }
+    .btn-add-new:hover { opacity: 0.9; transform: translateY(-1px); }
+
+    /* === شبكة البطاقات (Grid) === */
+    .cards-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+        gap: 15px;
+    }
+
+    /* شكل البطاقة */
+    .card-item {
+        background: var(--card-bg);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 20px;
+        cursor: pointer;
+        transition: 0.2s;
+        position: relative;
+        display: flex;
+        align-items: center;
+        gap: 15px;
+    }
+    .card-item:hover {
+        border-color: var(--accent);
+        transform: translateY(-2px);
+        box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+    }
+
+    .card-dot {
+        width: 40px;
+        height: 40px;
+        border-radius: 8px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 18px;
+        flex-shrink: 0;
+    }
+
+    .card-info h3 {
+        font-size: 14px;
+        font-weight: 700;
+        margin-bottom: 5px;
+    }
+    .card-info span {
+        font-size: 12px;
+        color: var(--text-muted);
+    }
+
+    /* === النافذة المنبثقة (Modal) === */
+    .modal-overlay {
+        position: fixed;
+        inset: 0;
+        background: rgba(0,0,0,0.7);
+        z-index: 1000;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        opacity: 0;
+        pointer-events: none;
+        transition: 0.3s;
+    }
+    .modal-overlay.open { opacity: 1; pointer-events: all; }
+    
+    .modal-box {
+        background: var(--card-bg);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        width: 100%;
+        max-width: 400px;
+        padding: 25px;
+        transform: scale(0.9);
+        transition: 0.3s;
+    }
+    .modal-overlay.open .modal-box { transform: scale(1); }
+
+    .modal-title {
+        font-size: 16px;
+        font-weight: 700;
+        margin-bottom: 20px;
+        padding-bottom: 10px;
+        border-bottom: 1px solid var(--border);
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+    }
+    .close-modal {
+        background: none;
+        border: none;
+        color: var(--text-muted);
+        cursor: pointer;
+        font-size: 18px;
+    }
+
+    /* منتقي الألوان داخل المودال */
+    .color-picker-grid { display: flex; gap: 8px; flex-wrap: wrap; }
+    .color-opt {
+        width: 32px; height: 32px; border-radius: 6px; cursor: pointer;
+        border: 2px solid transparent;
+    }
+    .color-opt.selected { border-color: #fff; }
+    
+    .modal-actions { display: flex; gap: 10px; margin-top: 20px; }
+    .modal-actions .btn { flex: 1; }
+</style>
+
+<!-- هيدر الصفحة -->
+<div class="page-header">
+    <div class="page-title">إدارة التصنيفات</div>
+    <button class="btn-add-new" onclick="openModal()">
+        <i class="fas fa-plus"></i> إنشاء تصنيف
+    </button>
+</div>
+
+<!-- شبكة البطاقات -->
+<div class="cards-grid" id="categoriesGrid">
+    <!-- سيتم ملؤها بالجافاسكربت -->
+</div>
+
+<!-- النافذة المنبثقة (Modal) -->
+<div class="modal-overlay" id="catModal">
+    <div class="modal-box">
+        <div class="modal-title">
+            <span id="modalTitle">إضافة تصنيف جديد</span>
+            <button class="close-modal" onclick="closeModal()">✕</button>
+        </div>
+        
+        <input type="hidden" id="catId">
+        
+        <div class="form-group">
+            <label>اسم التصنيف</label>
+            <input type="text" id="catName" class="form-control" placeholder="مثال: مواسير">
+        </div>
+
+        <div class="form-group">
+            <label>اللون</label>
+            <div class="color-picker-grid" id="colorPicker">
+                <!-- ألوان -->
+                <div class="color-opt" style="background:#3b82f6" data-color="#3b82f6" onclick="pickColor(this)"></div>
+                <div class="color-opt" style="background:#22c55e" data-color="#22c55e" onclick="pickColor(this)"></div>
+                <div class="color-opt" style="background:#f59e0b" data-color="#f59e0b" onclick="pickColor(this)"></div>
+                <div class="color-opt" style="background:#ef4444" data-color="#ef4444" onclick="pickColor(this)"></div>
+                <div class="color-opt" style="background:#8b5cf6" data-color="#8b5cf6" onclick="pickColor(this)"></div>
+                <div class="color-opt" style="background:#14b8a6" data-color="#14b8a6" onclick="pickColor(this)"></div>
+            </div>
+            <input type="hidden" id="catColor" value="#3b82f6">
+        </div>
+
+        <div class="modal-actions">
+            <button class="btn btn-danger" id="btnDeleteCat" onclick="deleteCategory()" style="display:none;">حذف</button>
+            <button class="btn btn-secondary" onclick="closeModal()">إلغاء</button>
+            <button class="btn btn-primary" onclick="saveCategory()">حفظ</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    let selectedColor = '#3b82f6';
+
+    // تحميل البيانات عند فتح الصفحة
+    document.addEventListener('DOMContentLoaded', loadCategories);
+
+    function loadCategories() {
+        fetch("{% url 'api_get_categories' %}")
+        .then(res => res.json())
+        .then(res => renderGrid(res.data));
+    }
+
+    function renderGrid(data) {
+        const grid = document.getElementById('categoriesGrid');
+        grid.innerHTML = '';
+        
+        data.forEach(item => {
+            // تحديد أيقونة بناء على الاسم (اختياري)
+            let icon = 'fa-folder';
+            if(item.name.includes('مستخدم')) icon = 'fa-user';
+            if(item.name.includes('منتج')) icon = 'fa-box';
+            
+            grid.innerHTML += `
+                <div class="card-item" onclick="editCategory(${item.id}, '${item.name}', '${item.color}')">
+                    <div class="card-dot" style="background:${item.color}; color:#fff;">
+                        <i class="fas ${icon}"></i>
+                    </div>
+                    <div class="card-info">
+                        <h3>${item.name}</h3>
+                        <span>${item.count} منتج</span>
+                    </div>
+                </div>
+            `;
+        });
+    }
+
+    // --- Modal Functions ---
+    function openModal() {
+        document.getElementById('catModal').classList.add('open');
+        document.getElementById('modalTitle').textContent = "إضافة تصنيف جديد";
+        document.getElementById('catId').value = '';
+        document.getElementById('catName').value = '';
+        document.getElementById('btnDeleteCat').style.display = 'none';
+        // reset color
+        pickColor(document.querySelector('.color-opt[data-color="#3b82f6"]'));
+    }
+
+    function closeModal() {
+        document.getElementById('catModal').classList.remove('open');
+    }
+
+    function editCategory(id, name, color) {
+        document.getElementById('catModal').classList.add('open');
+        document.getElementById('modalTitle').textContent = "تعديل التصنيف";
+        document.getElementById('catId').value = id;
+        document.getElementById('catName').value = name;
+        document.getElementById('btnDeleteCat').style.display = 'block';
+        
+        // تحديد اللون الحالي
+        const colorOpts = document.querySelectorAll('.color-opt');
+        let found = false;
+        colorOpts.forEach(opt => {
+            if(opt.getAttribute('data-color') === color) {
+                pickColor(opt);
+                found = true;
+            }
+        });
+        if(!found) pickColor(colorOpts[0]); // افتراضي
+    }
+
+    function pickColor(el) {
+        document.querySelectorAll('.color-opt').forEach(e => e.classList.remove('selected'));
+        el.classList.add('selected');
+        selectedColor = el.getAttribute('data-color');
+        document.getElementById('catColor').value = selectedColor;
+    }
+
+    function saveCategory() {
+        const id = document.getElementById('catId').value;
+        const name = document.getElementById('catName').value;
+        
+        if(!name) { alert('الرجاء كتابة الاسم'); return; }
+
+        const data = {
+            id: id || null,
+            name: name,
+            color: selectedColor
+        };
+
+        fetch("{% url 'api_save_category' %}", {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json', 'X-CSRFToken': getCookie('csrftoken')},
+            body: JSON.stringify(data)
+        })
+        .then(res => res.json())
+        .then(res => {
+            if(res.status === 'success') {
+                showToast(res.msg);
+                closeModal();
+                loadCategories();
+            }
+        });
+    }
+
+    function deleteCategory() {
+        const id = document.getElementById('catId').value;
+        if(confirm('هل أنت متأكد من الحذف؟')) {
+            fetch(`/api/delete-category/${id}/`, {
+                method: 'POST',
+                headers: {'X-CSRFToken': getCookie('csrftoken')}
+            })
+            .then(res => res.json())
+            .then(res => {
+                if(res.status === 'success') {
+                    showToast('تم الحذف');
+                    closeModal();
+                    loadCategories();
+                }
+            });
+        }
+    }
+</script>
+{% endblock %}

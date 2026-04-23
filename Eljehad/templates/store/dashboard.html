@@ -1,0 +1,217 @@
+{% extends 'store/base.html' %}
+
+{% block title %}لوحة التحكم{% endblock %}
+
+{% block content %}
+<style>
+    /* === تنسيق الكروت === */
+    .stats-grid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr); /* تم التعديل ليصبح 3 كروت */
+        gap: 20px;
+        margin-bottom: 25px;
+    }
+    .stat-card {
+        background: var(--bg-card);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 20px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        position: relative;
+        overflow: hidden;
+    }
+    .stat-card::before {
+        content: '';
+        position: absolute;
+        right: 0; top: 0;
+        width: 4px; height: 100%;
+    }
+    .card-blue::before { background: var(--accent); }
+    .card-green::before { background: var(--success); }
+    .card-red::before { background: var(--danger); }
+
+    .stat-info h3 { font-size: 13px; color: var(--muted); margin-bottom: 8px; font-weight: 600; }
+    .stat-value { font-size: 28px; font-weight: 900; }
+
+    .stat-icon { width: 50px; height: 50px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 20px; }
+    .bg-b { background: rgba(59, 130, 246, 0.15); color: var(--accent); }
+    .bg-g { background: rgba(34, 197, 94, 0.15); color: var(--success); }
+    .bg-r { background: rgba(239, 68, 68, 0.15); color: var(--danger); }
+
+    /* === تنسيق الأعمدة (وسط) === */
+    .cols-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 25px; }
+    .list-card {
+        background: var(--bg-card);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        overflow: hidden;
+    }
+    .list-head {
+        padding: 15px 20px;
+        border-bottom: 1px solid var(--border);
+        display: flex;
+        justify-content: space-between;
+        font-weight: 700;
+        font-size: 14px;
+    }
+    .list-body { padding: 15px; }
+    
+    .list-item {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 10px;
+        border-bottom: 1px solid rgba(42,48,80,0.3);
+    }
+    .list-item:last-child { border-bottom: none; }
+    .item-dot { width: 8px; height: 8px; border-radius: 50%; }
+    .item-content { flex: 1; }
+    .item-title { font-size: 13px; font-weight: 600; }
+    .item-sub { font-size: 11px; color: var(--muted); }
+    .item-action { padding: 4px 10px; border-radius: 4px; font-size: 10px; cursor: pointer; border: none; }
+    .btn-warn { background: rgba(245, 158, 11, 0.15); color: var(--amber); }
+
+    /* === تنسيق الجدول (تحت) === */
+    .modern-table { width: 100%; border-collapse: collapse; }
+    .modern-table thead th { text-align: right; padding: 12px 20px; font-size: 11px; color: var(--muted); border-bottom: 1px solid var(--border); }
+    .modern-table tbody tr { border-bottom: 1px solid rgba(42,48,80,0.3); transition: 0.2s; }
+    .modern-table tbody tr:hover { background: rgba(255,255,255,0.02); }
+    .modern-table td { padding: 14px 20px; font-size: 13px; vertical-align: middle; }
+    
+    .progress-sm { width: 100%; height: 4px; background: var(--border); border-radius: 2px; margin-top: 4px; }
+    .progress-fill { height: 100%; border-radius: 2px; }
+</style>
+
+<!-- === 1. الكروت (أعلى) - تم الحذف والتعديل === -->
+<div class="stats-grid">
+    <!-- كارت 1: المبيعات -->
+    <div class="stat-card card-blue">
+        <div class="stat-info">
+            <h3>إجمالي المبيعات</h3>
+            <div class="stat-value" style="color:var(--accent)">{{ total_sales }}</div>
+        </div>
+        <div class="stat-icon bg-b"><i class="fas fa-chart-line"></i></div>
+    </div>
+
+    <!-- كارت 2: الطلبات -->
+    <div class="stat-card card-green">
+        <div class="stat-info">
+            <h3>عدد الطلبات</h3>
+            <div class="stat-value" style="color:var(--success)">{{ total_orders }}</div>
+        </div>
+        <div class="stat-icon bg-g"><i class="fas fa-shopping-cart"></i></div>
+    </div>
+
+    <!-- كارت 3: التنبيهات -->
+    <div class="stat-card card-red">
+        <div class="stat-info">
+            <h3>التنبيهات</h3>
+            <div class="stat-value" style="color:var(--danger)">{{ alerts_count }}</div>
+        </div>
+        <div class="stat-icon bg-r"><i class="fas fa-exclamation-triangle"></i></div>
+    </div>
+</div>
+
+<!-- === 2. الأعمدة (وسط) === -->
+<div class="cols-grid">
+    <!-- يسار: آخر الطلبات -->
+    <div class="list-card">
+        <div class="list-head">
+            <span>قائمة الأوامر المفتوحة</span>
+            <a href="{% url 'store_receipts' %}" style="color:var(--accent); text-decoration:none; font-size:12px;">عرض الكل</a>
+        </div>
+        <div class="list-body">
+            {% for r in recent_receipts %}
+            <div class="list-item">
+                <div class="item-dot" style="background: var(--success)"></div>
+                <div class="item-content">
+                    <div class="item-title">فاتورة #{{ r.id }}</div>
+                    <div class="item-sub">{{ r.date_sell|date:"Y-m-d" }}</div>
+                </div>
+                <button class="item-action btn-warn">{{ r.totalcost }} ج</button>
+            </div>
+            {% empty %}
+            <div style="text-align:center; color:var(--muted); padding:10px;">لا توجد طلبات حديثة</div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <!-- يمين: تنبيهات النقص -->
+    <div class="list-card">
+        <div class="list-head">
+            <span>تنبيهات النقص</span>
+            <a href="{% url 'admin_deficiencies' %}" style="color:var(--accent); text-decoration:none; font-size:12px;">عرض الكل</a>
+        </div>
+        <div class="list-body">
+            {% for p in shortage_items %}
+            <div class="list-item">
+                <div class="item-dot" style="background: var(--danger)"></div>
+                <div class="item-content">
+                    <div class="item-title">{{ p.product.material }}</div>
+                    <div class="item-sub">متبقي: {{ p.quantity }} قطعة</div>
+                </div>
+                <button class="item-action btn-warn">تعبئة</button>
+            </div>
+            {% empty %}
+            <div style="text-align:center; color:var(--muted); padding:10px;">لا توجد نواقص</div>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+
+<!-- === 3. جدول المنتجات (تحت) - تم التغيير === -->
+<div class="card" style="padding:0;">
+    <div class="list-head" style="background:var(--bg-card);">
+        <span>المخزون الحالي</span>
+        <a href="{% url 'admin_products' %}" style="color:var(--accent); text-decoration:none; font-size:12px;">عرض الكل</a>
+    </div>
+    
+    <table class="modern-table">
+        <thead>
+            <tr>
+                <th>الاسم</th>
+                <th>التصنيف</th>
+                <th>الكمية</th>
+                <th>القيمة</th>
+                <th>السعر</th>
+                <th>الحالة</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for p in all_products %}
+            <tr>
+                <td>
+                    <div style="font-weight:700">{{ p.product.material }}</div>
+                    <div style="font-size:11px; color:var(--muted)">{{ p.size }}</div>
+                </td>
+                <td style="color:var(--muted)">{{ p.product.category.name }}</td>
+                <td>
+                    <div style="display:flex; align-items:center; gap:8px;">
+                        <span style="min-width:30px">{{ p.quantity }}</span>
+                        <div class="progress-sm" style="flex:1; width:100px;">
+                            <!-- شريط الحالة: أحمر لو ناقص، أخضر لو موجود -->
+                            <div class="progress-fill" style="width: {% if p.quantity <= p.minimal_value %}100%{% else %}60%{% endif %}; background: {% if p.quantity <= p.minimal_value %}var(--danger){% else %}var(--success){% endif %};"></div>
+                        </div>
+                    </div>
+                </td>
+                <!-- حساب القيمة = الكمية * السعر -->
+                <td style="font-weight:700; color:var(--accent)">{% widthratio p.quantity 1 p.sell_cost %} ج</td>
+                <td style="color:var(--success); font-weight:700">{{ p.sell_cost }} ج</td>
+                <td>
+                    {% if p.quantity <= p.minimal_value %}
+                        <span style="padding:4px 10px; border-radius:20px; font-size:10px; background:rgba(239,68,68,0.15); color:var(--danger);">ناقص</span>
+                    {% else %}
+                        <span style="padding:4px 10px; border-radius:20px; font-size:10px; background:rgba(34,197,94,0.15); color:var(--success);">متوفر</span>
+                    {% endif %}
+                </td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="6" style="text-align:center; color:var(--muted); padding:20px;">لا توجد منتجات في المخزون</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+{% endblock %}

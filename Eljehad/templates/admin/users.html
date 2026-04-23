@@ -1,0 +1,161 @@
+{% extends 'admin/base_admin.html' %}
+
+{% block title %}إدارة المستخدمين{% endblock %}
+
+{% block content %}
+<style>
+    .user-grid { display: grid; gap: 20px; }
+    .user-card {
+        background: var(--card-bg); border: 1px solid var(--border);
+        border-radius: 12px; padding: 20px;
+        display: flex; justify-content: space-between; align-items: center;
+    }
+    .user-info h3 { font-size: 15px; font-weight: 700; margin-bottom: 5px; }
+    .user-info span { font-size: 12px; color: var(--muted); }
+    .user-actions { display: flex; gap: 10px; }
+    
+    /* مودال */
+    .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.7); display: flex; align-items: center; justify-content: center; z-index: 1000; opacity: 0; pointer-events: none; transition: 0.3s; }
+    .modal-overlay.open { opacity: 1; pointer-events: all; }
+    .modal-box { background: var(--card-bg); padding: 25px; border-radius: 12px; width: 400px; border: 1px solid var(--border); }
+    
+    /* تشك بوكس */
+    .checkbox-group { display: flex; align-items: center; gap: 10px; margin-bottom: 15px; }
+    .checkbox-group input { width: 18px; height: 18px; }
+</style>
+
+<div class="panel" style="padding:0; margin-bottom:20px;">
+    <div class="panel-head" style="background:var(--card-bg); display:flex; justify-content:space-between; align-items:center;">
+        <span>إدارة المستخدمين والصلاحيات</span>
+        <!-- زر إضافة جديد -->
+        <button class="btn btn-success" onclick="openAddModal()">
+            <i class="fas fa-plus"></i> إضافة مستخدم جديد
+        </button>
+    </div>
+</div>
+
+<div class="user-grid">
+    {% for u in users %}
+    <div class="user-card">
+        <div class="user-info">
+            <h3>{{ u.username }}</h3>
+            <span>
+                {% if u.is_superuser %}
+                    <span style="color:var(--amber)">مدير النظام</span>
+                {% elif u.is_staff %}
+                    <span style="color:var(--accent)">أدمن</span>
+                {% else %}
+                    <span style="color:var(--success)">كاشير</span>
+                {% endif %}
+            </span>
+            <div style="font-size:11px; color:var(--muted); margin-top:5px;">
+                آخر دخول: {{ u.last_login|date:"Y-m-d H:i" }}
+            </div>
+        </div>
+        <div class="user-actions">
+            <button class="btn btn-primary" onclick="openResetModal({{ u.id }}, '{{ u.username }}')">
+                <i class="fas fa-key"></i> تغيير الباسوورد
+            </button>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+
+<!-- نافذة تغيير كلمة المرور -->
+<div class="modal-overlay" id="resetModal">
+    <div class="modal-box">
+        <h3 style="margin-bottom:20px;">تغيير كلمة المرور</h3>
+        <input type="hidden" id="targetUserId">
+        <p style="margin-bottom:15px; font-size:13px;">المستخدم: <strong id="targetUserName"></strong></p>
+        
+        <div class="form-group">
+            <label>كلمة المرور الجديدة</label>
+            <input type="password" id="newPassword" class="form-control" placeholder="أدخل كلمة المرور الجديدة">
+        </div>
+        
+        <div style="display:flex; gap:10px; margin-top:20px;">
+            <button class="btn btn-secondary" onclick="closeResetModal()">إلغاء</button>
+            <button class="btn btn-success" onclick="submitReset()">حفظ</button>
+        </div>
+    </div>
+</div>
+
+<!-- نافذة إضافة مستخدم جديد -->
+<div class="modal-overlay" id="addModal">
+    <div class="modal-box">
+        <h3 style="margin-bottom:20px;">إضافة مستخدم جديد</h3>
+        
+        <div class="form-group">
+            <label>اسم المستخدم</label>
+            <input type="text" id="newUsername" class="form-control" placeholder="مثال: cashier1">
+        </div>
+        
+        <div class="form-group">
+            <label>كلمة المرور</label>
+            <input type="password" id="newUserPass" class="form-control" placeholder="كلمة المرور">
+        </div>
+
+        <div class="checkbox-group">
+            <input type="checkbox" id="newIsStaff">
+            <label for="newIsStaff" style="font-size:13px; color:var(--text-muted); cursor:pointer;">
+                هل هذا المستخدم "أدمن"؟ (إذا لم تخترها، سيكون كاشير فقط)
+            </label>
+        </div>
+        
+        <div style="display:flex; gap:10px; margin-top:20px;">
+            <button class="btn btn-secondary" onclick="closeAddModal()">إلغاء</button>
+            <button class="btn btn-success" onclick="submitNewUser()">إنشاء</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    // --- تغيير كلمة المرور ---
+    function openResetModal(id, name) {
+        document.getElementById('targetUserId').value = id;
+        document.getElementById('targetUserName').textContent = name;
+        document.getElementById('resetModal').classList.add('open');
+    }
+    function closeResetModal() { document.getElementById('resetModal').classList.remove('open'); }
+    
+    function submitReset() {
+        const userId = document.getElementById('targetUserId').value;
+        const newPass = document.getElementById('newPassword').value;
+        if(!newPass) { alert('الرجاء كتابة كلمة المرور'); return; }
+
+        fetch('/api/reset-user-password/', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json', 'X-CSRFToken': getCookie('csrftoken')},
+            body: JSON.stringify({ user_id: userId, new_password: newPass })
+        })
+        .then(res => res.json())
+        .then(res => {
+            if(res.status === 'success') { showToast(res.msg); closeResetModal(); location.reload(); } 
+            else { showToast('خطأ: ' + res.msg); }
+        });
+    }
+
+    // --- إضافة مستخدم جديد ---
+    function openAddModal() { document.getElementById('addModal').classList.add('open'); }
+    function closeAddModal() { document.getElementById('addModal').classList.remove('open'); }
+
+    function submitNewUser() {
+        const username = document.getElementById('newUsername').value;
+        const password = document.getElementById('newUserPass').value;
+        const isStaff = document.getElementById('newIsStaff').checked;
+
+        if(!username || !password) { alert('املأ جميع الحقول'); return; }
+
+        fetch('/api/create-user/', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json', 'X-CSRFToken': getCookie('csrftoken')},
+            body: JSON.stringify({ username, password, is_staff: isStaff })
+        })
+        .then(res => res.json())
+        .then(res => {
+            if(res.status === 'success') { showToast(res.msg); closeAddModal(); location.reload(); } 
+            else { showToast('خطأ: ' + res.msg); }
+        });
+    }
+</script>
+{% endblock %}

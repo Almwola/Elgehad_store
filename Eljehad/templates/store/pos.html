@@ -1,0 +1,376 @@
+{% extends 'store/base.html' %}
+
+{% block title %}نقطة البيع{% endblock %}
+
+{% block content %}
+<style>
+    /* === هيكل الصفحة === */
+    .pos-wrapper {
+        display: flex;
+        height: calc(100vh - 60px); /* الطول الكامل ماعدا الناف بار */
+        overflow: hidden;
+        background: var(--bg-body);
+    }
+
+    /* === القسم الأيمن (المنتجات) === */
+    .products-section {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        padding: 15px;
+        overflow: hidden;
+    }
+
+    .search-box {
+        background: var(--bg-card);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 10px 15px;
+        margin-bottom: 10px;
+        display: flex;
+        gap: 10px;
+    }
+    .search-input { flex: 1; background: transparent; border: none; color: var(--text); font-family: 'Cairo'; font-size: 14px; outline: none; }
+
+    .products-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+        gap: 10px;
+        overflow-y: auto;
+        padding-bottom: 70px; /* مساحة للشريط السفلي */
+    }
+
+    .product-box {
+        background: var(--bg-card);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 15px;
+        cursor: pointer;
+        text-align: center;
+        transition: 0.2s;
+    }
+    .product-box:hover { border-color: var(--accent); transform: translateY(-2px); }
+    
+    .p-title { font-weight: 700; font-size: 13px; margin-bottom: 4px; }
+    .p-sub { font-size: 10px; color: var(--muted); }
+    .p-price { font-size: 16px; font-weight: 900; color: var(--success); margin-top: 8px; }
+
+    /* === القسم الأيسر (السلة) === */
+    .cart-section {
+        width: 350px;
+        background: var(--bg-card);
+        border-right: 1px solid var(--border); /* RTL */
+        display: flex;
+        flex-direction: column;
+    }
+
+    .cart-header {
+        padding: 15px;
+        border-bottom: 1px solid var(--border);
+        font-weight: 700;
+        display: flex;
+        justify-content: space-between;
+        background: rgba(0,0,0,0.2);
+    }
+
+    .cart-items {
+        flex: 1;
+        overflow-y: auto;
+        padding: 10px;
+    }
+
+    .cart-item {
+        background: rgba(255,255,255,0.03);
+        border-radius: 8px;
+        padding: 10px;
+        margin-bottom: 8px;
+    }
+    .item-head { display: flex; justify-content: space-between; margin-bottom: 5px; }
+    .item-name { font-size: 12px; font-weight: 700; }
+    
+    .cancel-btn {
+        background: rgba(239, 68, 68, 0.15);
+        color: var(--danger);
+        border: none;
+        border-radius: 4px;
+        font-size: 10px;
+        padding: 2px 6px;
+        cursor: pointer;
+        font-weight: 700;
+    }
+
+    .item-controls { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; }
+    .qty-box { display: flex; align-items: center; gap: 8px; }
+    .qty-btn { width: 24px; height: 24px; background: var(--bg-body); border: 1px solid var(--border); color: var(--text); border-radius: 4px; cursor: pointer; }
+    .qty-val { font-weight: 700; font-size: 13px; }
+    .item-total { color: var(--success); font-weight: 700; font-size: 13px; }
+
+    .cart-footer {
+        padding: 15px;
+        border-top: 1px solid var(--border);
+        background: rgba(0,0,0,0.1);
+    }
+    .calc-row { display: flex; justify-content: space-between; margin-bottom: 8px; font-size: 13px; }
+    .total-row { font-size: 18px; font-weight: 900; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); }
+    .pay-btn { width: 100%; margin-top: 15px; padding: 12px; font-size: 15px; }
+    
+    /* تنسيق حقل الخصم */
+    .discount-input {
+        width: 70px;
+        background: var(--bg-body);
+        border: 1px solid var(--border);
+        border-radius: 4px;
+        color: var(--text);
+        text-align: center;
+        padding: 4px;
+        font-family: 'Cairo';
+    }
+
+    /* === الشريط السفلي (التصنيفات) === */
+    .bottom-nav {
+        position: fixed;
+        bottom: 0;
+        right: 0; /* RTL */
+        left: 350px; /* عرض السلة */
+        height: 60px;
+        background: var(--bg-card);
+        border-top: 1px solid var(--border);
+        display: flex;
+        align-items: center;
+        padding: 0 15px;
+        gap: 10px;
+        overflow-x: auto;
+        z-index: 100;
+    }
+    .cat-pill {
+        padding: 6px 20px;
+        background: rgba(255,255,255,0.05);
+        border: 1px solid var(--border);
+        border-radius: 20px;
+        font-size: 12px;
+        color: var(--muted);
+        cursor: pointer;
+        white-space: nowrap;
+    }
+    .cat-pill.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+</style>
+
+<div class="pos-wrapper">
+    
+    <!-- === القسم الأيمن (المنتجات) === -->
+    <div class="products-section">
+        <div class="search-box">
+            <i class="fas fa-search" style="color:var(--muted)"></i>
+            <input type="text" class="search-input" placeholder="ابحث عن منتج..." id="searchInput" oninput="filterProducts()">
+        </div>
+        
+        <div class="products-grid" id="productsGrid">
+            <!-- المنتجات ستظهر هنا -->
+        </div>
+    </div>
+
+    <!-- === الشريط السفلي (التصنيفات) === -->
+    <div class="bottom-nav">
+        <div class="cat-pill active" onclick="filterCategory('all')">الكل</div>
+        {% for cat in categories %}
+        <div class="cat-pill" onclick="filterCategory('{{ cat.name }}')">{{ cat.name }}</div>
+        {% endfor %}
+    </div>
+
+    <!-- === القسم الأيسر (السلة) === -->
+    <div class="cart-section">
+        <div class="cart-header">
+            <span>🛒 السلة</span>
+            <span id="cartCount">0 صنف</span>
+        </div>
+
+        <div class="cart-items" id="cartItems">
+            <div style="text-align:center; color:var(--muted); margin-top:50px;">السلة فارغة</div>
+        </div>
+
+        <div class="cart-footer">
+            <div class="calc-row">
+                <span>المجموع:</span>
+                <span id="subTotal">0.00 ج</span>
+            </div>
+            <div class="calc-row">
+                <span>الخصم:</span>
+                <input type="number" id="discountInput" class="discount-input" value="0" oninput="calcTotals()">
+            </div>
+            <div class="calc-row total-row">
+                <span>الإجمالي:</span>
+                <span id="grandTotal">0.00 ج</span>
+            </div>
+            
+            <!-- زر الطباعة والحفظ -->
+            <button class="btn btn-success pay-btn" onclick="submitAndPrint()">
+                <i class="fas fa-print"></i> طباعة الفاتورة
+            </button>
+        </div>
+    </div>
+</div>
+
+<script>
+    // تحويل البيانات من جانغو للجافاسكربت
+    const allProducts = {{ products_json|safe }};
+    let cart = [];
+
+    // تحميل المنتجات أول مرة
+    document.addEventListener('DOMContentLoaded', () => renderProducts(allProducts));
+
+    function renderProducts(list) {
+        const grid = document.getElementById('productsGrid');
+        grid.innerHTML = '';
+        
+        list.forEach(p => {
+            grid.innerHTML += `
+                <div class="product-box" onclick="addToCart(${p.id})">
+                    <div class="p-title">${p.name}</div>
+                    <div class="p-sub">${p.size} (${p.stock} متوفر)</div>
+                    <div class="p-price">${p.price} ج</div>
+                </div>
+            `;
+        });
+    }
+
+    function filterProducts() {
+        const term = document.getElementById('searchInput').value.toLowerCase();
+        const filtered = allProducts.filter(p => p.name.toLowerCase().includes(term) || p.cat.toLowerCase().includes(term));
+        renderProducts(filtered);
+    }
+
+    function filterCategory(catName) {
+        // تحديث حالة الأزرار
+        document.querySelectorAll('.cat-pill').forEach(btn => btn.classList.remove('active'));
+        event.target.classList.add('active');
+
+        if (catName === 'all') {
+            renderProducts(allProducts);
+        } else {
+            const filtered = allProducts.filter(p => p.cat === catName);
+            renderProducts(filtered);
+        }
+    }
+
+    function addToCart(id) {
+        const product = allProducts.find(p => p.id === id);
+        const existing = cart.find(c => c.id === id);
+        
+        if (existing) {
+            if (existing.qty < product.stock) existing.qty++;
+            else showToast('الكمية غير متوفرة');
+        } else {
+            cart.push({ id: id, name: product.name, price: product.price, qty: 1, stock: product.stock });
+        }
+        renderCart();
+    }
+
+    function updateQty(id, change) {
+        const item = cart.find(c => c.id === id);
+        if (!item) return;
+
+        let newQty = item.qty + change;
+        
+        if (newQty > item.stock) {
+            showToast('الكمية المطلوبة أكبر من المخزون');
+            return;
+        }
+        
+        if (newQty <= 0) {
+            cart = cart.filter(c => c.id !== id); // حذف
+        } else {
+            item.qty = newQty;
+        }
+        renderCart();
+    }
+
+    function removeItem(id) {
+        cart = cart.filter(c => c.id !== id);
+        renderCart();
+    }
+
+    function renderCart() {
+        const container = document.getElementById('cartItems');
+        if (cart.length === 0) {
+            container.innerHTML = '<div style="text-align:center; color:var(--muted); margin-top:50px;">السلة فارغة</div>';
+            document.getElementById('cartCount').innerText = '0 صنف';
+            calcTotals();
+            return;
+        }
+
+        container.innerHTML = '';
+        cart.forEach(item => {
+            container.innerHTML += `
+                <div class="cart-item">
+                    <div class="item-head">
+                        <div class="item-name">${item.name}</div>
+                        <button class="cancel-btn" onclick="removeItem(${item.id})">إلغاء</button>
+                    </div>
+                    <div class="item-controls">
+                        <div class="qty-box">
+                            <button class="qty-btn" onclick="updateQty(${item.id}, -1)">-</button>
+                            <span class="qty-val">${item.qty}</span>
+                            <button class="qty-btn" onclick="updateQty(${item.id}, 1)">+</button>
+                        </div>
+                        <div class="item-total">${(item.price * item.qty).toFixed(2)} ج</div>
+                    </div>
+                </div>
+            `;
+        });
+        
+        document.getElementById('cartCount').innerText = cart.length + ' صنف';
+        calcTotals();
+    }
+
+    function calcTotals() {
+        let subTotal = cart.reduce((sum, item) => sum + (item.price * item.qty), 0);
+        let discount = parseFloat(document.getElementById('discountInput').value) || 0;
+        let total = subTotal - discount;
+        
+        document.getElementById('subTotal').innerText = subTotal.toFixed(2) + ' ج';
+        document.getElementById('grandTotal').innerText = total.toFixed(2) + ' ج';
+    }
+
+    // === دالة الحفظ والطباعة ===
+    function submitAndPrint() {
+        if (cart.length === 0) {
+            showToast('السلة فارغة!');
+            return;
+        }
+
+        const payload = {
+            items: cart.map(c => ({ id: c.id, qty: c.qty })),
+            discount: document.getElementById('discountInput').value
+        };
+
+        const btn = document.querySelector('.pay-btn');
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> جاري الحفظ...';
+
+        fetch("{% url 'api_create_receipt' %}", {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json', 'X-CSRFToken': getCookie('csrftoken')},
+            body: JSON.stringify(payload)
+        })
+        .then(res => res.json())
+        .then(res => {
+            if (res.status === 'success') {
+                showToast('تم الحفظ بنجاح، جاري فتح الفاتورة...');
+                // فتح صفحة الطباعة في تبويب جديد
+                window.open(`/print-invoice/${res.receipt_id}/`, '_blank');
+                // تفريغ السلة وإعادة تحميل الصفحة
+                setTimeout(() => location.reload(), 1000);
+            } else {
+                showToast('خطأ: ' + res.msg);
+                btn.disabled = false;
+                btn.innerHTML = '<i class="fas fa-print"></i> طباعة الفاتورة';
+            }
+        })
+        .catch(err => {
+            showToast('حدث خطأ في الاتصال');
+            btn.disabled = false;
+            btn.innerHTML = '<i class="fas fa-print"></i> طباعة الفاتورة';
+        });
+    }
+</script>
+{% endblock %}

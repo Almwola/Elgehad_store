@@ -1,0 +1,102 @@
+{% extends 'store/base.html' %}
+
+{% block title %}النواقص والمشتريات{% endblock %}
+
+{% block content %}
+<style>
+    /* إخفاء القائمة الجانبية عند الطباعة */
+    @media print {
+        .sidebar, .btn, .actions-bar { display: none !important; }
+        .main-content { margin: 0; width: 100%; }
+        .content-area { padding: 0; background: #fff; color: #000; }
+        body { background: #fff; }
+        .card-item { border: 1px solid #eee; box-shadow: none; }
+    }
+
+    .page-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 25px;
+        padding-bottom: 15px;
+        border-bottom: 1px solid var(--border);
+    }
+    .page-title { font-size: 20px; font-weight: 700; display: flex; align-items: center; gap: 10px; }
+    .title-badge { background: var(--danger); color: #fff; font-size: 12px; padding: 2px 8px; border-radius: 10px; }
+
+    /* قائمة النواقص */
+    .shortage-list { display: flex; flex-direction: column; gap: 12px; }
+    
+    .card-item {
+        background: var(--card-bg);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 18px 20px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        transition: 0.2s;
+    }
+    .card-item:hover { border-color: var(--danger); }
+    
+    .item-info h3 { font-size: 15px; font-weight: 700; margin-bottom: 5px; }
+    .item-info span { font-size: 12px; color: var(--text-muted); }
+    
+    .item-status {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+    }
+    .status-badge {
+        padding: 5px 12px;
+        border-radius: 20px;
+        font-size: 12px;
+        font-weight: 700;
+    }
+    .badge-danger { background: rgba(239, 68, 68, 0.15); color: var(--danger); }
+    
+    .qty-display { font-size: 14px; font-weight: 700; color: var(--danger); }
+    .qty-display sub { font-size: 10px; color: var(--text-muted); font-weight: 400; }
+</style>
+
+<div class="page-header">
+    <div class="page-title">
+        <i class="fas fa-exclamation-triangle" style="color: var(--amber)"></i>
+        طلبات التوريد (النواقص)
+        <span class="title-badge">{{ shortages.count }} منتج</span>
+    </div>
+    <button class="btn btn-primary" onclick="window.print()">
+        <i class="fas fa-print"></i> طباعة القائمة
+    </button>
+</div>
+
+<div class="shortage-list">
+    {% for item in shortages %}
+    <div class="card-item">
+        <div class="item-info">
+            <h3>{{ item.product.material }} - {{ item.size }}</h3>
+            <span>التصنيف: {{ item.product.category.name }} | الحد الأدنى: {{ item.minimal_value }}</span>
+        </div>
+        <div class="item-status">
+            <div class="qty-display">
+                {{ item.quantity }} <sub>متوفر</sub>
+            </div>
+            <span class="status-badge badge-danger">
+                {% if item.quantity == 0 %}
+                    نفذ تماماً
+                {% else %}
+                    تحتاج تعبئة
+                {% endif %}
+            </span>
+        </div>
+    </div>
+    {% empty %}
+    <div style="text-align: center; padding: 50px; color: var(--text-muted); grid-column: 1/-1;">
+        <div style="font-size: 40px; margin-bottom: 15px;">🎉</div>
+        <div style="font-size: 16px; font-weight: 700;">لا توجد نواقص حالياً</div>
+        <div style="font-size: 13px;">جميع المنتجات متوفرة بكميات جيدة</div>
+    </div>
+    {% endfor %}
+</div>
+
+{% endblock %}
